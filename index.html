@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Wrapped</title>
+<meta name="description" content="Tu año con Claude Code en 9 historias para Instagram. Todo ocurre en tu navegador.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 10'><path fill='%23D97757' d='M3 0h12v2H3zM1 4h16v2H1zM3 2h12v2H3zM3 6h12v2H3zM4 8h1v2H4zM6 8h1v2H6zM11 8h1v2h-1zM13 8h1v2h-1z'/><path fill='%23141413' d='M5 2h1v2H5zM12 2h1v2h-1z'/></svg>">
+<style>
+  :root {
+    --naranja: #D97757; --naranja-osc: #C2613F; --crema: #F4F0E6; --papel: #FAF9F5; --tinta: #141413;
+    --gris: #6B675E; --borde: #E4DED0; --serif: ui-serif, "New York", Georgia, serif;
+    --sans: -apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--papel); color: var(--tinta); font: 16px/1.5 var(--sans); }
+  header { display: flex; align-items: center; gap: 12px; padding: 18px 28px; border-bottom: 1px solid var(--borde); }
+  header .marca { font-weight: 700; letter-spacing: 4px; font-size: 14px; }
+  header select { margin-left: auto; }
+  main { max-width: 1180px; margin: 0 auto; padding: 32px 28px 80px; }
+  h1 { font: 500 56px/1.05 var(--serif); margin: 8px 0 16px; }
+  h1 em { color: var(--naranja); }
+  h2 { font: 600 15px var(--sans); letter-spacing: 1.5px; text-transform: uppercase; color: var(--gris); margin: 0 0 12px; }
+  .entradilla { font-size: 19px; color: #3D3A34; max-width: 620px; }
+  .privado { display: inline-flex; gap: 8px; align-items: center; background: #EAF3E4; color: #2F5D25;
+             padding: 8px 14px; border-radius: 999px; font-size: 14px; margin: 8px 0 24px; }
+  .heroe { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; }
+  #desfile { width: 100%; height: auto; image-rendering: pixelated; background: var(--tinta); border-radius: 16px; }
+  .tarjeta { background: #fff; border: 1px solid var(--borde); border-radius: 16px; padding: 24px; margin-top: 28px; }
+  .fila { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  button, .boton { font: 600 16px var(--sans); border: 0; border-radius: 10px; padding: 12px 20px; cursor: pointer;
+                   background: var(--naranja); color: #fff; text-decoration: none; display: inline-block; }
+  button:hover, .boton:hover { background: var(--naranja-osc); }
+  button.secundario { background: var(--crema); color: var(--tinta); border: 1px solid var(--borde); }
+  button.secundario:hover { background: #ECE6D8; }
+  select, input[type=text] { font: 15px var(--sans); padding: 9px 11px; border: 1px solid var(--borde); border-radius: 8px; background: #fff; }
+  .ayuda { color: var(--gris); font-size: 14px; margin: 12px 0 0; }
+  .ayuda li { margin: 4px 0; }
+  .oculto { display: none !important; }
+  .barra { height: 10px; background: var(--crema); border-radius: 99px; overflow: hidden; margin: 18px 0 8px; }
+  .barra > div { height: 100%; width: 0; background: var(--naranja); transition: width .2s; }
+  .error { color: #B3261E; font-weight: 600; }
+  /* resultado */
+  .resultado { display: grid; grid-template-columns: 360px 1fr; gap: 32px; align-items: start; }
+  .ajustes { position: sticky; top: 16px; background: #fff; border: 1px solid var(--borde); border-radius: 16px; padding: 22px; }
+  .ajustes label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+  .ajustes input[type=text], .ajustes select { width: 100%; }
+  .ajustes .check { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; }
+  .ajustes .check small { display: block; font-weight: 400; color: var(--gris); }
+  .proyecto { border-top: 1px solid var(--borde); padding: 10px 0; }
+  .proyecto .num { color: var(--naranja); font: 600 20px var(--serif); margin-right: 6px; }
+  .proyecto .carpeta { font-size: 13px; color: var(--gris); }
+  .proyecto .dos { display: grid; grid-template-columns: 1fr 130px; gap: 6px; margin-top: 6px; }
+  .acciones { display: grid; gap: 10px; margin-top: 20px; }
+  .galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+  .galeria figure { margin: 0; }
+  .galeria canvas { width: 100%; height: auto; border-radius: 12px; box-shadow: 0 6px 24px rgba(20,20,19,.14); display: block; }
+  .galeria figcaption { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--gris); margin-top: 8px; }
+  .galeria figcaption button { padding: 6px 12px; font-size: 13px; }
+  footer { text-align: center; color: var(--gris); font-size: 13px; padding: 30px; }
+  @media (max-width: 860px) { .heroe, .resultado { grid-template-columns: 1fr; } .ajustes { position: static; } h1 { font-size: 42px; } }
+</style>
+</head>
+<body>
+<header>
+  <canvas id="logo" width="36" height="20"></canvas>
+  <span class="marca">CLAUDE WRAPPED</span>
+  <select id="idioma" aria-label="Idioma / Language / Язык">
+    <option value="es">Español</option><option value="en">English</option><option value="ru">Русский</option>
+  </select>
+</header>
+
+<main>
+  <!-- 1. Inicio -->
+  <section id="inicio">
+    <div class="heroe">
+      <div>
+        <h1 data-t="titulo"></h1>
+        <p class="entradilla" data-t="entradilla"></p>
+        <div class="privado">🔒 <span data-t="privado"></span></div>
+      </div>
+      <canvas id="desfile" width="540" height="150"></canvas>
+    </div>
+    <div class="tarjeta">
+      <h2 data-t="paso1"></h2>
+      <div class="fila">
+        <button id="elegir" data-t="botonCarpeta"></button>
+        <label><span data-t="anioLabel"></span> <select id="anio"></select></label>
+      </div>
+      <input id="carpeta" type="file" webkitdirectory directory multiple class="oculto">
+      <ul class="ayuda">
+        <li data-t="ayudaMac"></li><li data-t="ayudaWin"></li><li data-t="ayudaLinux"></li><li data-t="avisoSubir"></li>
+      </ul>
+      <p class="ayuda"><span data-t="oJson"></span> &nbsp;
+        <button class="secundario" id="elegirJson" data-t="botonJson"></button></p>
+      <input id="json" type="file" accept=".json,application/json" class="oculto">
+      <p id="error" class="error oculto"></p>
+    </div>
+  </section>
+
+  <!-- 2. Leyendo -->
+  <section id="cargando" class="oculto">
+    <h1 data-t="leyendo"></h1>
+    <div class="barra"><div id="progreso"></div></div>
+    <p class="ayuda" id="progresoTxt"></p>
+  </section>
+
+  <!-- 3. Resultado -->
+  <section id="resultado" class="oculto">
+    <p class="entradilla" data-t="listo"></p>
+    <div class="resultado">
+      <aside class="ajustes">
+        <label for="nombre" data-t="tuNombre"></label>
+        <input id="nombre" type="text" maxlength="24" autocomplete="off">
+        <label for="region" data-t="region"></label>
+        <select id="region"></select>
+        <label class="check"><input type="checkbox" id="conNombres">
+          <span><span data-t="mostrarNombres"></span><small data-t="mostrarNombresAyuda"></small></span></label>
+        <div id="proyectosCaja">
+          <label data-t="proyectosTitulo"></label>
+          <div id="proyectos"></div>
+        </div>
+        <div class="acciones">
+          <button id="zip" data-t="descargarTodo"></button>
+          <button id="compartir" class="secundario oculto" data-t="compartir"></button>
+          <button id="otraVez" class="secundario" data-t="otraVez"></button>
+        </div>
+      </aside>
+      <div class="galeria" id="galeria"></div>
+    </div>
+  </section>
+</main>
+<footer>Claude Wrapped · <span data-t="privado"></span></footer>
+
+<script src="mascota.js"></script>
+<script src="i18n.js"></script>
+<script src="laminas.js"></script>
+<script src="analisis.js"></script>
+<script src="zip.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

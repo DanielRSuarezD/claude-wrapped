@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<!-- Prueba: corre analisis.js sobre tu ~/.claude (servida por servidor.py en 127.0.0.1) y devuelve el JSON -->
+<html><head><meta charset="utf-8"></head><body><pre id="out">...</pre>
+<script src="../analisis.js"></script>
+<script>
+(async () => {
+  let r;
+  try {
+    const m = await (await fetch('/manifiesto')).json();
+    const archivos = await Promise.all(m.rutas.map(async rel => {
+      const b = await (await fetch('/claude/' + rel.split('/').map(encodeURIComponent).join('/'))).blob();
+      return { webkitRelativePath: '.claude/' + rel, size: b.size, stream: () => b.stream() };
+    }));
+    r = JSON.stringify(await analizar(archivos, m.anio));
+  } catch (e) { r = JSON.stringify({ error: String(e.stack || e) }); }
+  await fetch('/resultado', { method: 'POST', body: r });
+})();
+</script></body></html>
