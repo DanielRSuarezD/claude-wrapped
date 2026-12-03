@@ -13,9 +13,20 @@ const op = {
 let D = null;                 // datos del análisis
 const descripciones = guardado.descripciones || {};   // ruta → texto (solo en este navegador)
 const disfraces = guardado.disfraces || {};           // ruta → disfraz elegido a mano
+const quitados = guardado.quitados || {};             // "año|ruta" → true: proyectos que quitaste del top
+const manuales = guardado.manuales || [];             // proyectos añadidos a mano: { anio, ruta, nombre, que, disfraz, preguntas, horas }
+let base = [];                                        // proyectos que trajo el análisis (hasta 8)
 
 function guardar() {
-  localStorage.setItem('claudeWrapped', JSON.stringify({ lang: op.lang, nombre: op.nombre, region: op.region, descripciones, disfraces }));
+  localStorage.setItem('claudeWrapped', JSON.stringify({ lang: op.lang, nombre: op.nombre, region: op.region,
+    descripciones, disfraces, quitados, manuales }));
+}
+
+// Lista final: los del análisis que no quitaste + los tuyos, ordenados por preguntas y horas.
+const pesoProyecto = p => (Number(p.preguntas) || 0) + (Number(p.horas) || 0) * 10;
+function recomponer() {
+  const propios = manuales.filter(m => m.anio === D.anio && !quitados[`${D.anio}|${m.ruta}`]);
+  D.proyectos = [...base.filter(p => !quitados[`${D.anio}|${p.ruta}`]), ...propios].sort((a, b) => pesoProyecto(b) - pesoProyecto(a));
 }
 
 // ── idioma ──
@@ -102,10 +113,12 @@ $('json').onchange = async e => {
 
 function usarDatos(datos) {
   D = datos;
-  for (const p of D.proyectos || []) {               // lo que escribiste antes para la misma carpeta
+  base = (D.proyectos || []).slice();
+  for (const p of base) {                            // lo que escribiste antes para la misma carpeta
     if (descripciones[p.ruta]) p.que = descripciones[p.ruta];
     if (disfraces[p.ruta]) p.disfraz = disfraces[p.ruta];
   }
+  recomponer();
   $('nombre').value = op.nombre;
   $('conNombres').checked = op.conNombres;
   pintarProyectos();
@@ -121,27 +134,69 @@ $('otraVez').onclick = () => { D = null; mostrar('inicio'); };
 
 function pintarProyectos() {
   const caja = $('proyectos'), T = TEXTOS[op.lang];
-  $('proyectosCaja').classList.toggle('oculto', !(D.proyectos || []).length);
   caja.innerHTML = '';
-  (D.proyectos || []).forEach((p, i) => {
+  const opciones = Object.keys(AGENTES_I18N).map(k => `<option value="${k}">${AGENTES_I18N[k][op.lang][0]}</option>`).join('');
+  D.proyectos.forEach((p, i) => {
     const div = document.createElement('div');
-    div.className = 'proyecto';
-    const opciones = Object.keys(AGENTES_I18N).map(k => `<option value="${k}">${AGENTES_I18N[k][op.lang][0]}</option>`).join('');
-    div.innerHTML = `<span class="num">${i + 1}</span><span class="carpeta"></span>
-      <div class="dos"><input type="text" maxlength="48"><select title="${T.agente}">${opciones}</select></div>`;
+    div.className = 'proyecto' + (i >= 13 ? ' reserva' : '');
+    div.innerHTML = `<div class="cabeza"><span class="num">${i + 1}</span><span class="carpeta"></span>
+        <button class="quitar" title="${T.quitar}">✕</button></div>
+      <div class="dos"><input type="text" class="que" maxlength="48"><select title="${T.agente}">${opciones}</select></div>`;
     // el nombre de la carpeta solo se ve aquí, en tu pantalla, y en las láminas solo si marcas la casilla
-    div.querySelector('.carpeta').textContent = p.nombre;
-    const inp = div.querySelector('input'), sel = div.querySelector('select');
+    div.querySelector('.carpeta').textContent = (p.manual ? `${p.nombre || '—'} · ${T.manual}` : p.nombre)
+      + (i >= 5 && i < 13 ? ` · ${T.reserva}` : '');
+    const inp = div.querySelector('.que'), sel = div.querySelector('select');
     inp.placeholder = AGENTES_I18N[p.disfraz][op.lang][2];
     inp.value = p.que || '';
     sel.value = p.disfraz;
-    inp.oninput = () => { p.que = inp.value; descripciones[p.ruta] = inp.value; guardar(); repintar(); };
+    inp.oninput = () => { p.que = inp.value; if (!p.manual) descripciones[p.ruta] = inp.value; guardar(); repintar(); };
     sel.onchange = () => {
-      p.disfraz = sel.value; disfraces[p.ruta] = sel.value; guardar();
+      p.disfraz = sel.value; if (!p.manual) disfraces[p.ruta] = sel.value; guardar();
       inp.placeholder = AGENTES_I18N[p.disfraz][op.lang][2]; repintar();
     };
+    div.querySelector('.quitar').onclick = () => {
+      if (p.manual) manuales.splice(manuales.indexOf(p), 1);
+      else quitados[`${D.anio}|${p.ruta}`] = true;
+      guardar(); recomponer(); pintarProyectos(); repintar();
+    };
+    if (p.manual) {                                   // los tuyos: nombre y cifras a mano
+      const extra = document.createElement('div');
+      extra.className = 'tres';
+      extra.innerHTML = `<input type="text" class="nom" maxlength="40" placeholder="${T.nombreProyecto}">
+        <input type="number" class="pre" min="0" max="99999" title="${T.preguntasCampo}" placeholder="${T.preguntasCampo}">
+        <input type="number" class="hor" min="0" max="9999" step="0.5" title="${T.horasCampo}" placeholder="${T.horasCampo}">`;
+      const [nom, pre, hor] = extra.querySelectorAll('input');
+      nom.value = p.nombre || ''; pre.value = p.preguntas || ''; hor.value = p.horas || '';
+      nom.oninput = () => { p.nombre = nom.value; guardar(); repintar(); };
+      const cifras = () => {
+        p.preguntas = Math.max(0, Math.round(Number(pre.value) || 0));
+        p.horas = Math.max(0, Number(hor.value) || 0);
+        guardar(); recomponer(); repintar();
+      };
+      pre.onchange = hor.onchange = () => { cifras(); pintarProyectos(); };
+      div.appendChild(extra);
+    }
     caja.appendChild(div);
   });
+  const pie = document.createElement('div');
+  pie.className = 'fila';
+  const mas = document.createElement('button');
+  mas.className = 'secundario'; mas.textContent = T.anadir;
+  mas.onclick = () => {
+    manuales.push({ anio: D.anio, ruta: 'manual:' + Date.now(), manual: true, nombre: '', que: '', disfraz: 'general', preguntas: 0, horas: 0 });
+    guardar(); recomponer(); pintarProyectos(); repintar();
+  };
+  pie.appendChild(mas);
+  if (Object.keys(quitados).some(k => k.startsWith(D.anio + '|'))) {
+    const vuelve = document.createElement('button');
+    vuelve.className = 'secundario'; vuelve.textContent = T.restaurar;
+    vuelve.onclick = () => {
+      for (const k of Object.keys(quitados)) if (k.startsWith(D.anio + '|')) delete quitados[k];
+      guardar(); recomponer(); pintarProyectos(); repintar();
+    };
+    pie.appendChild(vuelve);
+  }
+  caja.appendChild(pie);
 }
 
 // ── galería ──
@@ -167,7 +222,13 @@ function pintarGaleria() {
 }
 function repintarYa() { for (const { cv, cual } of lienzos) dibujarLamina(cv.getContext('2d'), cual, D, op); }
 let espera;
-function repintar() { clearTimeout(espera); espera = setTimeout(repintarYa, 120); }
+function repintar() {
+  clearTimeout(espera);
+  espera = setTimeout(() => {
+    const ahora = lienzos.map(l => l.cual).join(), debe = laminasPara(D).join();
+    if (ahora !== debe) pintarGaleria(); else repintarYa();
+  }, 120);
+}
 
 // ── descargar / compartir ──
 const nombreArchivo = (i, cual) => `claude-wrapped-${D.anio}-${String(i + 1).padStart(2, '0')}-${cual}.png`;

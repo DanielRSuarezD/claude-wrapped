@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claude Wrapped</title>
-<meta name="description" content="Tu año con Claude Code en 9 historias para Instagram. Todo ocurre en tu navegador.">
+<meta name="description" content="Tu año con Claude Code en 10 historias para Instagram. Todo ocurre en tu navegador.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 10'><path fill='%23D97757' d='M3 0h12v2H3zM1 4h16v2H1zM3 2h12v2H3zM3 6h12v2H3zM4 8h1v2H4zM6 8h1v2H6zM11 8h1v2h-1zM13 8h1v2h-1z'/><path fill='%23141413' d='M5 2h1v2H5zM12 2h1v2h-1z'/></svg>">
 <style>
   :root {
@@ -50,7 +50,14 @@
   .proyecto { border-top: 1px solid var(--borde); padding: 10px 0; }
   .proyecto .num { color: var(--naranja); font: 600 20px var(--serif); margin-right: 6px; }
   .proyecto .carpeta { font-size: 13px; color: var(--gris); }
+  .proyecto .cabeza { display: flex; align-items: center; gap: 4px; }
+  .proyecto .quitar { margin-left: auto; background: none; color: var(--gris); padding: 2px 8px; font-size: 14px; }
+  .proyecto .quitar:hover { background: var(--crema); color: #B3261E; }
+  .proyecto.reserva { opacity: .55; }
   .proyecto .dos { display: grid; grid-template-columns: 1fr 130px; gap: 6px; margin-top: 6px; }
+  .proyecto .tres { display: grid; grid-template-columns: 1fr 80px 70px; gap: 6px; margin-top: 6px; }
+  .proyecto .tres input { width: 100%; font: 14px var(--sans); padding: 8px; border: 1px solid var(--borde); border-radius: 8px; }
+  #proyectos .fila { margin-top: 10px; }
   .acciones { display: grid; gap: 10px; margin-top: 20px; }
   .galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
   .galeria figure { margin: 0; }

@@ -7,7 +7,7 @@ const SERIF = 'ui-serif, "New York", Georgia, "Times New Roman", serif';
 const SANS = '-apple-system, "SF Pro Display", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const W = 1080, H = 1920;
 
-const LAMINAS = ['portada', 'tiempo', 'preguntas', 'tokens', 'meses', 'top5', 'favorito', 'sueldo', 'cierre'];
+const LAMINAS = ['portada', 'tiempo', 'preguntas', 'tokens', 'meses', 'top5', 'tambien', 'favorito', 'sueldo', 'cierre'];
 
 function dibujarLamina(ctx, cual, D, op) {
   const T = TEXTOS[op.lang];
@@ -184,10 +184,10 @@ function dibujarLamina(ctx, cual, D, op) {
 
     top5() {
       fondo(OSCURO); cabecera(CREMA);
-      const ps = D.proyectos || [];
+      const ps = (D.proyectos || []).slice(0, 5);
       texto(T.tusProyectos(ps.length), 80, 380, { size: 112, font: SERIF, peso: 500, color: CREMA, max: W - 160 });
       texto(T.delAnio, 80, 500, { size: 112, font: SERIF, peso: 500, color: NARANJA, estilo: 'italic' });
-      const y0 = 640, paso = 236, w = 9, maxT = W - 380 - 70;
+      const y0 = 640, paso = 236, w = 9, maxT = W - 400 - 70;
       ps.forEach((p, i) => {
         const y = y0 + i * paso, ag = AGENTES_I18N[p.disfraz] || AGENTES_I18N.general;
         const que = (p.que || '').trim() || ag[op.lang][2];
@@ -197,15 +197,34 @@ function dibujarLamina(ctx, cual, D, op) {
         texto(String(i + 1), 110, y + 120, { size: 120, font: SERIF, peso: 500, color: i === 0 ? NARANJA : '#4A4740', align: 'center' });
         dibujarMascota(ctx, 190, y + 40, w, { disfraz: p.disfraz, ojos: 'derecha', brazos: i === 0 ? 2 : 0 });
         if (op.conNombres) {
-          texto(p.nombre, 380, y + 70, { size: 58, peso: 700, color: CREMA, max: maxT });
-          texto(que, 380, y + 122, { size: 34, color: GRIS, max: maxT });
+          texto(p.nombre, 400, y + 70, { size: 58, peso: 700, color: CREMA, max: maxT });
+          texto(que, 400, y + 122, { size: 34, color: GRIS, max: maxT });
         } else {
-          texto(que, 380, y + 70, { size: 46, peso: 700, color: CREMA, max: maxT });
-          texto(ag[op.lang][1], 380, y + 122, { size: 34, color: GRIS, max: maxT });
+          texto(que, 400, y + 70, { size: 46, peso: 700, color: CREMA, max: maxT });
+          texto(ag[op.lang][1], 400, y + 122, { size: 34, color: GRIS, max: maxT });
         }
-        texto(dato, 380, y + 170, { size: 32, peso: 600, color: NARANJA, max: maxT });
+        texto(dato, 400, y + 170, { size: 32, peso: 600, color: NARANJA, max: maxT });
       });
       pie(GRIS_OSCURO, T.piesTop);
+    },
+
+    tambien() {                                              // del 6.º al 13.º: los momentos que no entran en el top
+      fondo(CREMA); cabecera(OSCURO);
+      const ps = (D.proyectos || []).slice(5, 13);
+      texto(T.yTambien, 80, 400, { size: 130, font: SERIF, peso: 500, estilo: 'italic', color: NARANJA, max: W - 160 });
+      texto(T.yTambienSub, 80, 480, { size: 44, color: GRIS_OSCURO, max: W - 160 });
+      const y0 = 600, paso = Math.min(200, 1180 / Math.max(1, ps.length)), maxT = W - 300 - 70;
+      ps.forEach((p, i) => {
+        const y = y0 + i * paso, ag = AGENTES_I18N[p.disfraz] || AGENTES_I18N.general;
+        const que = (p.que || '').trim() || ag[op.lang][2];
+        if (i % 2 === 0) { ctx.fillStyle = '#ECE6D8'; ctx.fillRect(56, y - 10, W - 112, paso - 16); }
+        dibujarMascota(ctx, 100, y + 40, 8, { disfraz: p.disfraz, ojos: 'derecha', brazos: i % 3 === 0 ? 2 : 0 });
+        const titulo = op.conNombres && p.nombre ? p.nombre : que;
+        texto(titulo, 300, y + 70, { size: 46, peso: 700, color: OSCURO, max: maxT });
+        const sub = [op.conNombres && p.nombre ? que : ag[op.lang][1], T.nPreguntas(p.preguntas, num(p.preguntas))].join(' · ');
+        texto(sub, 300, y + 122, { size: 32, color: GRIS_OSCURO, max: maxT });
+      });
+      pie(GRIS, T.piesTambien);
     },
 
     favorito() {
@@ -278,7 +297,7 @@ function dibujarLamina(ctx, cual, D, op) {
         texto('$', bx + 85, by + 60, { size: 48, font: SERIF, peso: 700, color: '#D8F0C8', align: 'center' });
       }
       dibujarMascota(ctx, (W - 288) / 2, 900, 16, { disfraz: 'negocios', ojos: 'cerrados', brazos: 3 });
-      const disf = (D.proyectos || []).map(p => p.disfraz);
+      const disf = (D.proyectos || []).slice(0, 5).map(p => p.disfraz);
       const equipo = [...new Set(disf.length ? disf : ['general'])].map(d => (ROLES[d] || ROLES.general)[op.lang]);
       texto(T.equipoDe(equipo.length), 80, 1390, { size: 44, peso: 700, color: CREMA, max: W - 160 });
       equipo.forEach((r, i) => texto(`· ${r}`, 100, 1460 + i * 56, { size: 40, color: GRIS }));
@@ -314,5 +333,6 @@ function dibujarLamina(ctx, cual, D, op) {
 
 // Qué láminas tiene sentido mostrar con estos datos
 function laminasPara(D) {
-  return LAMINAS.filter(l => l !== 'top5' || (D.proyectos && D.proyectos.length));
+  const n = (D.proyectos || []).length;
+  return LAMINAS.filter(l => (l !== 'top5' || n) && (l !== 'tambien' || n > 5));
 }

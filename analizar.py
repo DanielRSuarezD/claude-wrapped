@@ -164,20 +164,26 @@ def detectar_home(rutas):
     return c.most_common(1)[0][0] if c else os.path.expanduser("~")
 
 
-def analizar(base, anio):
-    base = Path(base).expanduser()
-    en_anio = lambda t: t is not None and dt.datetime.fromtimestamp(t).year == anio
-
-    # 1) Preguntas de todo el año (history.jsonl)
-    preguntas = []   # (ts, proyecto, texto)
-    for d in leer_jsonl(base / "history.jsonl"):
+def leer_preguntas(base, anio):
+    """Preguntas del año en history.jsonl: [(segundos, carpeta, texto)], sin comandos /."""
+    out = []
+    for d in leer_jsonl(Path(base).expanduser() / "history.jsonl"):
         txt = (d.get("display") or "").strip()
         t = d.get("timestamp")
         if not txt or txt.startswith("/") or not isinstance(t, (int, float)):
             continue
         t = t / 1000
-        if en_anio(t):
-            preguntas.append((t, d.get("project") or "", txt))
+        if dt.datetime.fromtimestamp(t).year == anio:
+            out.append((t, d.get("project") or "", txt))
+    return out
+
+
+def analizar(base, anio):
+    base = Path(base).expanduser()
+    en_anio = lambda t: t is not None and dt.datetime.fromtimestamp(t).year == anio
+
+    # 1) Preguntas de todo el año (history.jsonl)
+    preguntas = leer_preguntas(base, anio)
 
     # 2) Conversaciones guardadas (projects/**/*.jsonl): tokens, agentes, skills, proyectos
     uso = {}                  # id de mensaje → uso (sin repetir: cada respuesta ocupa varias líneas)
@@ -208,7 +214,7 @@ def analizar(base, anio):
                     n, i = c.get("name"), c.get("input") or {}
                     if n in ("Agent", "Task"):
                         agentes[disfraz_de_agente(i.get("subagent_type"), i.get("description"), i.get("prompt"))] += 1
-                    elif n == "Skill" and i.get("skill"):
+                    elif n == "Skill" and i.get("skill") and clave_skill(i["skill"]) != "claude-wrapped":
                         skills[clave_skill(i["skill"])] += 1
                     elif n == "Bash":
                         herr["terminal"] += 1
@@ -285,7 +291,7 @@ def analizar(base, anio):
             "_puntos": n + h * 10,
         })
     proyectos.sort(key=lambda p: -p["_puntos"])
-    proyectos = proyectos[:5]
+    proyectos = proyectos[:13]   # 5 en el top y hasta 8 en «Y también…»
     for p in proyectos:
         p.pop("_puntos")
         p["cambios"] = commits(p["ruta"], anio)
@@ -309,6 +315,7 @@ def analizar(base, anio):
         "agentes": dict(agentes),
         "skills": dict(skills),
         "herramientas": dict(herr),
+        "sinCarpeta": round(sum(1 for _, r, _ in preguntas if not valida(r)) / len(preguntas), 2),
     }
 
 
@@ -323,6 +330,111 @@ def commits(ruta, anio):
         return int(r.stdout.strip()) if r.returncode == 0 else None
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
+
+
+# ── Proyectos por tema (para quien abre Claude siempre en la misma carpeta) ──
+# Claude lee los bloques de trabajo (preguntas seguidas sin pausa de 30 min) con unas muestras,
+# le pone a cada bloque la etiqueta de un proyecto y este script hace las cuentas.
+
+def bloques_de_preguntas(base, anio):
+    ps = sorted(leer_preguntas(base, anio))
+    out, actual = [], []
+    for p in ps:
+        if actual and p[0] - actual[-1][0] >= PAUSA:
+            out.append(actual)
+            actual = []
+        actual.append(p)
+    if actual:
+        out.append(actual)
+    return out   # cada bloque: [(t, carpeta, texto), ...]
+
+
+def repos_git(home, anio, profundidad=3):
+    """Carpetas con git y commits ese año (solo lectura), para enlazar un tema con su carpeta."""
+    out, saltar = [], {"Library", "node_modules", ".Trash", "Applications", "AppData", ".git"}
+    base = Path(home)
+    def recorrer(d, n):
+        try:
+            hijos = list(d.iterdir())
+        except OSError:
+            return
+        if (d / ".git").is_dir():
+            c = commits(str(d), anio)
+            if c:
+                out.append((str(d), c))
+            return
+        if n >= profundidad:
+            return
+        for h in hijos:
+            if h.is_dir() and not h.is_symlink() and h.name not in saltar and not h.name.startswith("."):
+                recorrer(h, n + 1)
+    recorrer(base, 0)
+    return sorted(out, key=lambda x: -x[1])
+
+
+def escribir_bloques(base, anio, destino):
+    bl = bloques_de_preguntas(base, anio)
+    home = detectar_home([p[1] for b in bl for p in b])
+    lineas = [f"# Claude Wrapped {anio}: {len(bl)} bloques de trabajo, {sum(len(b) for b in bl)} preguntas.",
+              "# Formato: B<n> | fecha hora | preguntas | minutos | carpeta (si no es la de usuario) — y muestras.",
+              "# Carpetas con git y commits este año (para \"carpeta\" en temas.json):"]
+    for r, c in repos_git(home, anio):
+        lineas.append(f"#   {r} ({c} commits)")
+    for i, b in enumerate(bl, 1):
+        ini = dt.datetime.fromtimestamp(b[0][0])
+        minutos = round((b[-1][0] - b[0][0] + COLA) / 60)
+        carpetas = {p[1] for p in b if p[1] and p[1].rstrip("/\\") != home}
+        extra = f" | {', '.join(sorted(carpetas))}" if carpetas else ""
+        lineas.append(f"B{i} | {ini:%Y-%m-%d %H:%M} | {len(b)} | {minutos}{extra}")
+        # muestras: las 2 primeras y las 2 más largas, recortadas
+        idx = sorted(set([0, 1][:len(b)] + sorted(range(len(b)), key=lambda k: -len(b[k][2]))[:2]))
+        for k in idx:
+            lineas.append("  - " + re.sub(r"\s+", " ", b[k][2])[:110])
+    Path(destino).write_text("\n".join(lineas) + "\n", encoding="utf-8")
+    return len(bl)
+
+
+def rangos(txt):
+    """'1-5, 9, B12-B14' → {1,2,3,4,5,9,12,13,14}"""
+    out = set()
+    for parte in re.split(r"[,\s]+", str(txt).replace("B", "").replace("b", "")):
+        if not parte:
+            continue
+        a, _, b = parte.partition("-")
+        try:
+            out.update(range(int(a), int(b or a) + 1))
+        except ValueError:
+            continue
+    return out
+
+
+def aplicar_temas(datos, base, anio, temas):
+    """temas: {"proyectos": {id: {nombre, que, disfraz, carpeta}}, "bloques": {id: "1-5,9"}} → top 5 por tema."""
+    bl = bloques_de_preguntas(base, anio)
+    usados, res = set(), []
+    for pid, info in (temas.get("proyectos") or {}).items():
+        nums = {n for n in rangos((temas.get("bloques") or {}).get(pid, "")) if 1 <= n <= len(bl)} - usados
+        usados |= nums
+        if not nums:
+            continue
+        n = sum(len(bl[k - 1]) for k in nums)
+        h = sum(bl[k - 1][-1][0] - bl[k - 1][0][0] + COLA for k in nums) / 3600
+        carpeta = info.get("carpeta") or None
+        res.append({
+            "ruta": carpeta or f"tema:{pid}", "nombre": str(info.get("nombre") or pid)[:40],
+            "que": (str(info["que"])[:48] if info.get("que") else None), "preguntas": n, "horas": round(h, 1),
+            "cambios": commits(carpeta, anio) if carpeta else None,
+            "disfraz": info.get("disfraz") if info.get("disfraz") in DISFRACES_VALIDOS else "general",
+            "_puntos": n + h * 10,
+        })
+    res.sort(key=lambda p: -p["_puntos"])
+    for p in res:
+        p.pop("_puntos")
+    total = sum(len(b) for b in bl)
+    asignadas = sum(len(bl[k - 1]) for k in usados)
+    datos["proyectos"] = res[:13]
+    datos["proyectosPor"] = "temas"
+    return asignadas, total
 
 
 def muestras(base, ruta, n=6):
@@ -348,11 +460,20 @@ def main():
     ap.add_argument("--resumen", action="store_true", help="mostrar el top 5 con muestras de preguntas")
     ap.add_argument("--describir", help='JSON {"carpeta": {"que": "descripción", "disfraz": "tecnico"}} para el top 5')
     ap.add_argument("--idioma", choices=["es", "en", "ru"], help="idioma con el que se abre la página")
+    ap.add_argument("--bloques", help="escribir en este archivo los bloques de trabajo del año, para agrupar por tema")
+    ap.add_argument("--temas", help="archivo .json con los proyectos por tema (ver SKILL.md); sustituye al top 5 por carpetas")
     a = ap.parse_args()
 
     datos = analizar(a.claude, a.anio)
     if not datos:
         sys.exit(f"No encontré preguntas de {a.anio} en {a.claude}.")
+    if a.bloques:
+        n = escribir_bloques(a.claude, a.anio, a.bloques)
+        print(f"{n} bloques de trabajo escritos en {a.bloques}")
+        return
+    if a.temas:
+        asignadas, total = aplicar_temas(datos, a.claude, a.anio, json.loads(Path(a.temas).read_text(encoding="utf-8")))
+        print(f"Temas: {asignadas} de {total} preguntas asignadas a un proyecto ({round(asignadas / total * 100)} %)")
     if a.describir:
         cambios = json.loads(a.describir)
         for p in datos["proyectos"]:
@@ -372,12 +493,16 @@ def main():
     print(f"Año {datos['anio']}: {datos['preguntas']} preguntas, {datos['horas']} h, {datos['dias']} días, "
           f"tokens {'≈' if t['estimado'] else ''}{t['estimadoAnio']:,} (medidos {t['medidos']:,})")
     print(f"Datos guardados en {destino}")
+    if a.resumen and datos.get("sinCarpeta", 0) > 0.5 and not a.temas:
+        print(f"\nAVISO: el {round(datos['sinCarpeta'] * 100)} % de las preguntas no dice en qué carpeta se hizo "
+              "(Claude se abre siempre desde la carpeta de usuario). El top 5 por carpetas solo ve lo que no se ha borrado: "
+              "agrupa por tema con --bloques (ver SKILL.md).")
     if a.resumen:
-        print("\nTop 5 de proyectos (para describirlos SIN nombres propios):")
+        print("\nProyectos (5 en el top y hasta 8 en «Y también…»; descríbelos SIN nombres propios):")
         for i, p in enumerate(datos["proyectos"], 1):
-            print(f"{i}. carpeta «{p['nombre']}» · {p['preguntas']} preguntas · {p['horas']} h"
+            print(f"{i}. {'tema' if p['ruta'].startswith('tema:') or a.temas else 'carpeta'} «{p['nombre']}» · {p['preguntas']} preguntas · {p['horas']} h"
                   f" · cambios git: {p['cambios']} · disfraz sugerido: {p['disfraz']}")
-            for m in muestras(a.claude, p["ruta"]):
+            for m in ([] if p["ruta"].startswith("tema:") else muestras(a.claude, p["ruta"])):
                 print(f"     - {m}")
 
 

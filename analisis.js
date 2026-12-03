@@ -158,7 +158,7 @@ async function analizar(archivos, anio, progreso = () => {}) {
           vistos.add(c.id);
           const i = c.input || {};
           if (c.name === 'Agent' || c.name === 'Task') cuenta(agentes, disfrazDeAgente(i.subagent_type, i.description, i.prompt));
-          else if (c.name === 'Skill' && i.skill) cuenta(skills, claveSkill(i.skill));
+          else if (c.name === 'Skill' && i.skill && claveSkill(i.skill) !== 'claude-wrapped') cuenta(skills, claveSkill(i.skill));   // él mismo no cuenta
           else if (c.name === 'Bash') cuenta(herr, 'terminal');
           else if (c.name === 'Read') cuenta(herr, 'leer');
           else if (['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(c.name)) cuenta(herr, 'editar');
@@ -223,7 +223,7 @@ async function analizar(archivos, anio, progreso = () => {}) {
       disfraz: disfrazDeTextos(nombre.replace(/[-_]/g, ' '), textos.get(r).join(' ').slice(0, 20000)), _p: n + h * 10 };
   });
   proyectos.sort((a, b) => b._p - a._p);
-  proyectos = proyectos.slice(0, 5).map(({ _p, ...p }) => p);
+  proyectos = proyectos.slice(0, 13).map(({ _p, ...p }) => p);
 
   const meses = Array(12).fill(0);
   for (const f of fechas) meses[f.getMonth()]++;
@@ -239,5 +239,6 @@ async function analizar(archivos, anio, progreso = () => {}) {
     racha, diaFavorito: masComun(semana)[0],
     tokens: tok, proyectos,
     agentes: Object.fromEntries(agentes), skills: Object.fromEntries(skills), herramientas: Object.fromEntries(herr),
+    sinCarpeta: Math.round(preguntas.filter(p => !valida(p[1])).length / preguntas.length * 100) / 100,
   };
 }
