@@ -24,18 +24,18 @@ Todo es local: `analizar.py` solo lee `~/.claude` (y `git` en solo lectura) y la
    - Decide los proyectos o momentos del año (8 a 14: lo grande y también lo pequeño que importó, como arreglar algo de casa o planear un viaje) y asigna cada bloque a uno; los bloques sueltos se pueden dejar sin asignar. Escribe `<tmp>/temas.json`:
 
      ```json
-     {"proyectos": {"p1": {"nombre": "Nombre real", "que": "Descripción genérica", "disfraz": "operaciones", "carpeta": "/ruta/con/git (opcional)"}},
+     {"proyectos": {"p1": {"nombre": "Nombre real", "que": {"es": "Descripción genérica", "en": "Generic description", "ru": "Общее описание"}, "disfraz": "operaciones", "carpeta": "/ruta/con/git (opcional)"}},
       "bloques": {"p1": "3-10,19-21,29"}}
      ```
    - `python3 "<dir>/analizar.py" --temas "<tmp>/temas.json" --resumen` y revisa el reparto; luego borra `bloques.txt`. En el paso 2 usa también `--temas` con el mismo archivo.
 
 2. **Describe el top 5** con lo que imprimió `--resumen` (nombre de carpeta, cifras y algunas preguntas de muestra):
-   - Una descripción corta por proyecto (máx. ~35 caracteres; los 5 primeros salen en el top y hasta 8 más en «Y también…»), en el idioma del usuario, que diga **qué es** sin datos que identifiquen nada: **sin nombres propios** de proyectos, empresas, clientes, personas, marcas internas ni lugares concretos. Ejemplo: «IA 100 % local en el PC» o «Sistema de operaciones de una empresa», nunca el nombre de la carpeta ni del sistema.
+   - Una descripción corta por proyecto (máx. ~35 caracteres; los 5 primeros salen en el top y hasta 8 más en «Y también…»), **en los tres idiomas** (`es`, `en`, `ru`: la página cambia de idioma y cada lámina usa la suya), que diga **qué es** sin datos que identifiquen nada: **sin nombres propios** de proyectos, empresas, clientes, personas, marcas internas ni lugares concretos. Ejemplo: «IA 100 % local en el PC» o «Sistema de operaciones de una empresa», nunca el nombre de la carpeta ni del sistema.
    - Corrige el disfraz si el sugerido no encaja. Valores: `general, explorador, planificador, finanzas, operaciones, tecnico, campo, disenador, detective, seguridad, negocios` (`tecnico` = hardware/PC/servidores, `campo` = juegos o campo).
-   - Escribe la versión final (las claves son los nombres de carpeta que salieron en el resumen) y el idioma (`es`, `en` o `ru`):
+   - Escribe la versión final (las claves son los nombres de carpeta que salieron en el resumen) y el idioma del usuario (`es`, `en` o `ru`; la página se abre en ese):
 
    ```
-   python3 "<dir>/analizar.py" --idioma es --describir '{"carpeta-1": {"que": "Descripción genérica", "disfraz": "tecnico"}, "carpeta-2": {"que": "..."}}'
+   python3 "<dir>/analizar.py" --idioma es --describir '{"carpeta-1": {"que": {"es": "IA local en el PC", "en": "Local AI on the PC", "ru": "Локальный ИИ на ПК"}, "disfraz": "tecnico"}, "carpeta-2": {"que": {"es": "...", "en": "...", "ru": "..."}}}'
    ```
 
    (Si agrupaste por temas, las descripciones ya van en `temas.json`: basta con `python3 "<dir>/analizar.py" --idioma es --temas "<tmp>/temas.json"`.)

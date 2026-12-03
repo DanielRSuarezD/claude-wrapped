@@ -190,7 +190,7 @@ function dibujarLamina(ctx, cual, D, op) {
       const y0 = 640, paso = 236, w = 9, maxT = W - 400 - 70;
       ps.forEach((p, i) => {
         const y = y0 + i * paso, ag = AGENTES_I18N[p.disfraz] || AGENTES_I18N.general;
-        const que = (p.que || '').trim() || ag[op.lang][2];
+        const que = queDe(p, op.lang) || ag[op.lang][2];
         const dato = [p.cambios ? T.cambios(p.cambios, num(p.cambios)) : null,
           T.nPreguntas(p.preguntas, num(p.preguntas)), p.cambios ? null : T.horasCortas(num(p.horas, 1))].filter(Boolean).join(' · ');
         if (i === 0) { ctx.fillStyle = '#211F1C'; ctx.fillRect(56, y - 24, W - 112, paso - 20); }
@@ -216,7 +216,7 @@ function dibujarLamina(ctx, cual, D, op) {
       const y0 = 600, paso = Math.min(200, 1180 / Math.max(1, ps.length)), maxT = W - 300 - 70;
       ps.forEach((p, i) => {
         const y = y0 + i * paso, ag = AGENTES_I18N[p.disfraz] || AGENTES_I18N.general;
-        const que = (p.que || '').trim() || ag[op.lang][2];
+        const que = queDe(p, op.lang) || ag[op.lang][2];
         if (i % 2 === 0) { ctx.fillStyle = '#ECE6D8'; ctx.fillRect(56, y - 10, W - 112, paso - 16); }
         dibujarMascota(ctx, 100, y + 40, 8, { disfraz: p.disfraz, ojos: 'derecha', brazos: i % 3 === 0 ? 2 : 0 });
         const titulo = op.conNombres && p.nombre ? p.nombre : que;
@@ -332,6 +332,13 @@ function dibujarLamina(ctx, cual, D, op) {
 }
 
 // Qué láminas tiene sentido mostrar con estos datos
+// Descripción de un proyecto en un idioma: la que escribiste en la página, la que dejó Claude
+// en ese idioma o, si solo hay una versión (sin idiomas), esa misma.
+function queDe(p, lang) {
+  const m = p.queMano || {}, i = p.queIdiomas;
+  return String(m[lang] ?? m['*'] ?? (i ? i[lang] : p.que) ?? '').trim();
+}
+
 function laminasPara(D) {
   const n = (D.proyectos || []).length;
   return LAMINAS.filter(l => (l !== 'top5' || n) && (l !== 'tambien' || n > 5));

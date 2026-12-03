@@ -11,7 +11,7 @@ const op = {
   enlace: ENLACE,
 };
 let D = null;                 // datos del análisis
-const descripciones = guardado.descripciones || {};   // ruta → texto (solo en este navegador)
+const descripciones = guardado.descripciones || {};   // ruta → { idioma: texto } (o texto, de versiones viejas)
 const disfraces = guardado.disfraces || {};           // ruta → disfraz elegido a mano
 const quitados = guardado.quitados || {};             // "año|ruta" → true: proyectos que quitaste del top
 const manuales = guardado.manuales || [];             // proyectos añadidos a mano: { anio, ruta, nombre, que, disfraz, preguntas, horas }
@@ -115,7 +115,8 @@ function usarDatos(datos) {
   D = datos;
   base = (D.proyectos || []).slice();
   for (const p of base) {                            // lo que escribiste antes para la misma carpeta
-    if (descripciones[p.ruta]) p.que = descripciones[p.ruta];
+    const d = descripciones[p.ruta];
+    if (d) p.queMano = typeof d === 'string' ? { '*': d } : d;
     if (disfraces[p.ruta]) p.disfraz = disfraces[p.ruta];
   }
   recomponer();
@@ -147,9 +148,15 @@ function pintarProyectos() {
       + (i >= 5 && i < 13 ? ` · ${T.reserva}` : '');
     const inp = div.querySelector('.que'), sel = div.querySelector('select');
     inp.placeholder = AGENTES_I18N[p.disfraz][op.lang][2];
-    inp.value = p.que || '';
+    inp.value = queDe(p, op.lang);
     sel.value = p.disfraz;
-    inp.oninput = () => { p.que = inp.value; if (!p.manual) descripciones[p.ruta] = inp.value; guardar(); repintar(); };
+    inp.oninput = () => {                             // se guarda por idioma: cada idioma tiene su texto
+      const m = p.queMano = Object.assign({}, p.queMano);
+      if (m['*'] !== undefined) { for (const k of ['es', 'en', 'ru']) if (m[k] === undefined) m[k] = m['*']; delete m['*']; }
+      m[op.lang] = inp.value;
+      if (!p.manual) descripciones[p.ruta] = m;
+      guardar(); repintar();
+    };
     sel.onchange = () => {
       p.disfraz = sel.value; if (!p.manual) disfraces[p.ruta] = sel.value; guardar();
       inp.placeholder = AGENTES_I18N[p.disfraz][op.lang][2]; repintar();

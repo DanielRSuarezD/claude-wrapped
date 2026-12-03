@@ -408,6 +408,20 @@ def rangos(txt):
     return out
 
 
+IDIOMAS = ("es", "en", "ru")
+
+
+def poner_que(p, valor):
+    """La descripción puede ser un texto o {"es": ..., "en": ..., "ru": ...}; la página elige según el idioma."""
+    if isinstance(valor, dict):
+        v = {k: str(valor[k]).strip()[:48] for k in IDIOMAS if valor.get(k)}
+        if v:
+            p["queIdiomas"] = v
+            p["que"] = next(iter(v.values()))
+    elif valor:
+        p["que"] = str(valor).strip()[:48]
+
+
 def aplicar_temas(datos, base, anio, temas):
     """temas: {"proyectos": {id: {nombre, que, disfraz, carpeta}}, "bloques": {id: "1-5,9"}} → top 5 por tema."""
     bl = bloques_de_preguntas(base, anio)
@@ -422,11 +436,12 @@ def aplicar_temas(datos, base, anio, temas):
         carpeta = info.get("carpeta") or None
         res.append({
             "ruta": carpeta or f"tema:{pid}", "nombre": str(info.get("nombre") or pid)[:40],
-            "que": (str(info["que"])[:48] if info.get("que") else None), "preguntas": n, "horas": round(h, 1),
+            "que": None, "preguntas": n, "horas": round(h, 1),
             "cambios": commits(carpeta, anio) if carpeta else None,
             "disfraz": info.get("disfraz") if info.get("disfraz") in DISFRACES_VALIDOS else "general",
             "_puntos": n + h * 10,
         })
+        poner_que(res[-1], info.get("que"))
     res.sort(key=lambda p: -p["_puntos"])
     for p in res:
         p.pop("_puntos")
@@ -458,7 +473,7 @@ def main():
     ap.add_argument("--json", help="escribir el resultado en este archivo .json")
     ap.add_argument("--js", help="escribir datos-local.js (para abrir la página con tus datos); por defecto junto a este script")
     ap.add_argument("--resumen", action="store_true", help="mostrar el top 5 con muestras de preguntas")
-    ap.add_argument("--describir", help='JSON {"carpeta": {"que": "descripción", "disfraz": "tecnico"}} para el top 5')
+    ap.add_argument("--describir", help='JSON {"carpeta": {"que": {"es": "...", "en": "...", "ru": "..."}, "disfraz": "tecnico"}} (que también puede ser un solo texto)')
     ap.add_argument("--idioma", choices=["es", "en", "ru"], help="idioma con el que se abre la página")
     ap.add_argument("--bloques", help="escribir en este archivo los bloques de trabajo del año, para agrupar por tema")
     ap.add_argument("--temas", help="archivo .json con los proyectos por tema (ver SKILL.md); sustituye al top 5 por carpetas")
@@ -478,12 +493,14 @@ def main():
         cambios = json.loads(a.describir)
         for p in datos["proyectos"]:
             c = cambios.get(p["nombre"]) or cambios.get(p["ruta"]) or {}
-            if c.get("que"):
-                p["que"] = str(c["que"])[:48]
+            poner_que(p, c.get("que"))
             if c.get("disfraz") in DISFRACES_VALIDOS:
                 p["disfraz"] = c["disfraz"]
     if a.idioma:
         datos["idioma"] = a.idioma
+        for p in datos["proyectos"]:
+            if p.get("queIdiomas", {}).get(a.idioma):
+                p["que"] = p["queIdiomas"][a.idioma]
     if a.json:
         Path(a.json).write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
     destino = Path(a.js) if a.js else Path(__file__).resolve().parent / "datos-local.js"
