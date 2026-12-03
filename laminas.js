@@ -83,7 +83,6 @@ function dibujarLamina(ctx, cual, D, op) {
         texto(n, x, 1600, { size: 84, font: SERIF, peso: 500, color: CREMA, align: 'center', max: col - 20 });
         texto(l, x, 1660, { size: 34, color: GRIS, align: 'center', max: col - 10 });
       });
-      pie('#5E5B53', T.desliza);
     },
 
     tiempo() {
